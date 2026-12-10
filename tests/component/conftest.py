@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,6 +16,10 @@ from checkout.outbox import Outbox
 from virtual_services import Neighbour, Spec, wiremock_container
 
 SPECS = Path(__file__).resolve().parents[2] / "specs"
+
+# The production timeouts (1 s to connect, 2 s to read) scaled down so slow-neighbour tests stay
+# quick. The rules under test do not change; the virtual delays are three times this timeout.
+TEST_TIMEOUT = httpx.Timeout(0.5)
 
 
 @pytest.fixture(scope="session")
@@ -47,8 +52,8 @@ def outbox() -> Outbox:
 @pytest.fixture
 def checkout(payment_provider: Neighbour, email_service: Neighbour, outbox: Outbox) -> TestClient:
     app = create_app(
-        PaymentClient(payment_provider.base_url),
-        EmailClient(email_service.base_url),
+        PaymentClient(payment_provider.base_url, timeout=TEST_TIMEOUT),
+        EmailClient(email_service.base_url, timeout=TEST_TIMEOUT),
         outbox=outbox,
     )
     return TestClient(app)

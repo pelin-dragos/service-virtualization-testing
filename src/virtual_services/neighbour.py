@@ -25,10 +25,17 @@ class Neighbour:
     def base_url(self) -> str:
         return self.wiremock.base_url
 
-    def stub(self, mapping: Json) -> str:
-        """Adds the stub, unless its answer is one the real service could never give."""
+    def stub(self, mapping: Json, *, breaks_spec: str | None = None) -> str:
+        """Adds the stub, unless its answer is one the real service could never give.
+
+        A failure test sometimes needs exactly that (a broken body, for example). It then says
+        why in ``breaks_spec``; there is no way to break the specification without a reason.
+        """
         request, response = mapping["request"], mapping["response"]
-        if "fault" not in response:  # a broken connection has no status or body to check
+        if breaks_spec is not None:
+            if not breaks_spec.strip():
+                raise ValueError("breaks_spec needs a reason")
+        elif "fault" not in response:  # a broken connection has no status or body to check
             problems = self.spec.response_problems(
                 _url_of(request),
                 request["method"],
@@ -39,6 +46,10 @@ class Neighbour:
             if problems:
                 raise SpecViolationError(f"stub rejected: {'; '.join(problems)}")
         return self.wiremock.stub(mapping)
+
+    def stub_all(self, mappings: list[Json]) -> None:
+        for mapping in mappings:
+            self.stub(mapping)
 
     def received(self) -> list[Json]:
         return self.wiremock.requests()

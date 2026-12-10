@@ -10,7 +10,7 @@ import pytest
 
 from virtual_services import Neighbour, Spec, SpecViolationError, WireMock
 from virtual_services.spec import body_of
-from virtual_services.stubs import charge_declined, charge_succeeds, email_accepted
+from virtual_services.stubs import charge_declined, charge_succeeds, email_accepted, in_sequence
 
 SPECS = Path(__file__).resolve().parents[2] / "specs"
 PAYMENTS = Spec(SPECS / "payment-provider.yaml")
@@ -154,3 +154,24 @@ def test_bodies_are_read_as_json_when_they_are() -> None:
     assert body_of(None) is None
     assert body_of('{"a": 1}') == {"a": 1}
     assert body_of("plain") == "plain"
+
+
+def test_a_spec_break_needs_a_reason() -> None:
+    wiremock = FakeWireMock()
+    broken = {"request": {"method": "POST", "url": "/v1/charges"}, "response": {"status": 299}}
+    with pytest.raises(ValueError, match="reason"):
+        Neighbour(wiremock, PAYMENTS).stub(broken, breaks_spec=" ")
+    Neighbour(wiremock, PAYMENTS).stub(broken, breaks_spec="a provider that invents statuses")
+    assert wiremock.stubs == [broken]
+
+
+def test_sequences_chain_scenario_states() -> None:
+    first, second, last = in_sequence(
+        "s", {"method": "GET"}, [{"status": 1}, {"status": 2}, {"status": 3}]
+    )
+    assert (first["requiredScenarioState"], first["newScenarioState"]) == ("Started", "call 2")
+    assert (second["requiredScenarioState"], second["newScenarioState"]) == ("call 2", "call 3")
+    assert last["requiredScenarioState"] == "call 3"
+    assert "newScenarioState" not in last
+    with pytest.raises(ValueError, match="at least one"):
+        in_sequence("s", {}, [])

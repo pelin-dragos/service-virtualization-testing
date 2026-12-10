@@ -56,3 +56,21 @@ def email_accepted(message_id: str = "msg_1") -> Json:
         "request": {"method": "POST", "url": MESSAGES},
         "response": {"status": 202, "jsonBody": {"id": message_id, "status": "queued"}},
     }
+
+
+def in_sequence(name: str, request: Json, responses: list[Json]) -> list[Json]:
+    """One answer per call, in order; the last answer repeats. Built on WireMock scenarios."""
+    if not responses:
+        raise ValueError("a sequence needs at least one answer")
+    mappings = []
+    for step, response in enumerate(responses):
+        mapping: Json = {
+            "scenarioName": name,
+            "requiredScenarioState": "Started" if step == 0 else f"call {step + 1}",
+            "request": request,
+            "response": response,
+        }
+        if step < len(responses) - 1:
+            mapping["newScenarioState"] = f"call {step + 2}"
+        mappings.append(mapping)
+    return mappings

@@ -50,9 +50,10 @@ class PaymentClient:
         *,
         policy: RetryPolicy | None = None,
         sleep: Sleep = time.sleep,
+        timeout: httpx.Timeout = TIMEOUT,
         http: httpx.Client | None = None,
     ) -> None:
-        self._http = http or httpx.Client(base_url=base_url, timeout=TIMEOUT)
+        self._http = http or httpx.Client(base_url=base_url, timeout=timeout)
         self._policy = policy or RetryPolicy()
         self._sleep = sleep
 
@@ -106,9 +107,10 @@ class EmailClient:
         *,
         policy: RetryPolicy | None = None,
         sleep: Sleep = time.sleep,
+        timeout: httpx.Timeout = TIMEOUT,
         http: httpx.Client | None = None,
     ) -> None:
-        self._http = http or httpx.Client(base_url=base_url, timeout=TIMEOUT)
+        self._http = http or httpx.Client(base_url=base_url, timeout=timeout)
         self._policy = policy or RetryPolicy(attempts=2)
         self._sleep = sleep
 
