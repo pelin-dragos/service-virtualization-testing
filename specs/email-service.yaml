@@ -1,0 +1,61 @@
+# A fictional e-mail service. It exists only as a WireMock virtual service; this file is what
+# its stubs are checked against.
+openapi: 3.1.0
+info:
+  title: E-mail service (fictional)
+  version: 1.0.0
+paths:
+  /v1/messages:
+    post:
+      summary: Queue an e-mail for sending
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Message"}
+      responses:
+        "202":
+          description: Accepted for sending.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Queued"}
+        "400":
+          description: The request is invalid.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "429":
+          description: Too many requests; wait for Retry-After seconds.
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 0}}
+        "500": {description: Internal error.}
+        "503": {description: Temporarily unavailable.}
+components:
+  schemas:
+    Message:
+      type: object
+      additionalProperties: false
+      required: [to, subject, text]
+      properties:
+        to: {type: string, format: email}
+        subject: {type: string, minLength: 1}
+        text: {type: string}
+    Queued:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string}
+        status: {type: string, enum: [queued]}
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}

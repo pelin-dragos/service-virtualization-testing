@@ -5,7 +5,9 @@ description = "Testing a checkout service whose payment and e-mail neighbours fa
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
+    "fastapi>=0.166.0",
     "httpx>=0.29,<1",
+    "uvicorn>=0.56.0",
 ]
 
 [dependency-groups]
@@ -14,6 +16,7 @@ dev = [
     "pre-commit>=4",
     "pytest>=8",
     "pytest-cov>=6",
+    "respx>=0.23.1",
     "ruff>=0.8",
     "testcontainers>=4.15,<5",
 ]
@@ -44,6 +47,7 @@ files = ["src", "tests"]
 
 [tool.coverage.run]
 source = ["checkout", "virtual_services"]
+omit = ["*/__main__.py"]  # thin start-up wrapper, exercised by running the service
 
 [tool.coverage.report]
 fail_under = 95
