@@ -50,6 +50,13 @@ class WireMock:
         requests: list[Json] = response.json()["requests"]
         return requests
 
+    def requests(self) -> list[Json]:
+        """Every request received since the last reset, oldest first."""
+        response = self._http.get("/__admin/requests")
+        response.raise_for_status()
+        entries: list[Json] = response.json()["requests"]
+        return list(reversed(entries))  # WireMock lists the newest first
+
     def reset(self) -> None:
         """Removes every stub, scenario state and recorded request."""
         self._http.post("/__admin/reset").raise_for_status()
