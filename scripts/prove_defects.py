@@ -1,0 +1,143 @@
+"""Proves the failure tests in both directions.
+
+1. Control: with the code as it is, every test named in the catalogue passes.
+2. For each planted defect: change the code, run the tests named for it, require every one to
+   fail (with the stated reason, if any), and put the code back, whatever happens.
+
+Needs Docker and a clean working tree for the files it changes. Writes the result table to
+``docs/planted-defects.md`` with ``--write``.
+
+    uv run python scripts/prove_defects.py [--write] [D03 M01 ...]
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from defects.catalogue import CATALOGUE, Defect  # noqa: E402
+
+
+def node_of(case: ET.Element) -> str:
+    path = case.attrib["classname"].replace(".", "/") + ".py"
+    return f"{path}::{case.attrib['name']}"
+
+
+def run(nodes: list[str]) -> dict[str, str | None]:
+    """Each node id mapped to ``None`` when it passed, or to its failure text."""
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "junit.xml"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "--no-cov",
+                "-p",
+                "no:cacheprovider",
+                "-p",
+                "no:randomly",
+                f"--junitxml={report}",
+                *nodes,
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        )
+        if not report.exists():
+            return {node: "pytest produced no report" for node in nodes}
+        results: dict[str, str | None] = {}
+        for case in ET.parse(report).iter("testcase"):
+            node = node_of(case)
+            results.setdefault(node, None)
+            for problem in case:
+                if problem.tag in ("failure", "error"):  # a teardown error counts too
+                    text = f"{problem.attrib.get('message', '')}\n{problem.text or ''}"
+                    results[node] = (results[node] or "") + text
+        return {node: results.get(node, "not collected") for node in nodes}
+
+
+def files_are_clean(defects: list[Defect]) -> bool:
+    files = sorted({d.file for d in defects})
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--", *files], cwd=ROOT, capture_output=True, text=True
+    )
+    return status.returncode == 0 and status.stdout.strip() == ""
+
+
+def prove(defect: Defect) -> tuple[bool, str, float]:
+    path = ROOT / defect.file
+    original = path.read_bytes()
+    text = original.decode("utf-8")
+    if text.count(defect.find) != 1:
+        return False, "the change no longer applies to exactly one place", 0.0
+    started = time.monotonic()
+    try:
+        path.write_bytes(text.replace(defect.find, defect.replace).encode("utf-8"))
+        results = run(list(defect.caught_by))
+    finally:
+        path.write_bytes(original)
+    elapsed = time.monotonic() - started
+    escaped = [node for node, failure in results.items() if failure is None]
+    if escaped:
+        return False, "not caught by " + ", ".join(escaped), elapsed
+    wrong = [n for n, f in results.items() if defect.reason and defect.reason not in (f or "")]
+    if wrong:
+        return False, f"failed without '{defect.reason}': " + ", ".join(wrong), elapsed
+    return True, f"caught by {len(results)} of {len(results)}", elapsed
+
+
+def main(argv: list[str]) -> int:
+    write = "--write" in argv
+    chosen = [a for a in argv if not a.startswith("--")]
+    defects = [d for d in CATALOGUE if not chosen or d.id in chosen]
+    if not files_are_clean(defects):
+        print("refusing to run: commit or stash changes to the files defects are planted in")
+        return 2
+
+    nodes = sorted({node for d in defects for node in d.caught_by})
+    control = run(nodes)
+    failing = [node for node, failure in control.items() if failure is not None]
+    print(f"control: {len(nodes) - len(failing)} of {len(nodes)} named tests pass")
+    if failing:
+        print("\n".join(f"  {node}: {control[node]}" for node in failing))
+        return 1
+
+    rows, all_caught = [], True
+    for defect in defects:
+        caught, detail, elapsed = prove(defect)
+        all_caught &= caught
+        print(f"{defect.id} {'CAUGHT' if caught else 'MISSED'} ({elapsed:.1f} s) {detail}")
+        rows.append(
+            f"| {defect.id} | {defect.what} | `{defect.file}` | "
+            f"{len(defect.caught_by)} | {'caught' if caught else '**missed**'} |"
+        )
+    if not files_are_clean(defects):  # pragma: no cover - the finally above guarantees this
+        print("the working tree was not restored")
+        return 1
+
+    if write:
+        (ROOT / "docs").mkdir(exist_ok=True)
+        (ROOT / "docs" / "planted-defects.md").write_text(
+            "# Planted defects\n\n"
+            "Generated by `uv run python scripts/prove_defects.py --write`. Each defect is planted "
+            "alone; every test named for it in `defects/catalogue.py` must fail, then the code is "
+            f"restored. Control run first: all {len(nodes)} named tests pass on unchanged code.\n\n"
+            "| ID | Defect | Planted in | Tests that must fail | Result |\n"
+            "|---|---|---|---|---|\n" + "\n".join(rows) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    return 0 if all_caught else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

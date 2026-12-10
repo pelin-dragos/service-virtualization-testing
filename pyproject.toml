@@ -34,6 +34,7 @@ module-name = ["checkout", "virtual_services"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"
 markers = ["docker: starts WireMock in Docker (skip with -m 'not docker')"]
 
@@ -47,7 +48,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "PT", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "defects", "scripts"]
 
 [tool.coverage.run]
 source = ["checkout", "virtual_services"]
