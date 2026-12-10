@@ -1,0 +1,4 @@
+{
+  "request": {"method": "POST", "url": "/v1/messages"},
+  "response": {"status": 202, "jsonBody": {"id": "msg_demo", "status": "queued"}}
+}

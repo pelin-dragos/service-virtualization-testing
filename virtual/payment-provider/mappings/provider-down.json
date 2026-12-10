@@ -1,0 +1,9 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/v1/charges",
+    "bodyPatterns": [{"matchesJsonPath": "$[?(@.card_token == 'tok_provider_down')]"}]
+  },
+  "response": {"status": 503, "headers": {"Retry-After": "1"}}
+}
