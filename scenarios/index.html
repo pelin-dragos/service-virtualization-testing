@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout against failing neighbours: scenarios</title>
+<style>
+:root { color-scheme: light dark; --ok: #1a7f37; --bad: #cf222e; --line: #d0d7de; }
+@media (prefers-color-scheme: dark) { :root { --ok: #3fb950; --bad: #ff7b72; --line: #30363d; } }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0 2rem; }
+caption { text-align: left; font-weight: 600; padding-bottom: .5rem; }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .6rem; text-align: left;
+         vertical-align: top; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.passed, .caught { color: var(--ok); font-weight: 600; }
+.failed, .missed { color: var(--bad); font-weight: 600; }
+code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Checkout against failing neighbours</h1>
+<p>Checkout is tested against virtual payment and e-mail services (WireMock in Docker). Every
+stub is checked against the neighbour's OpenAPI file, and every request checkout sends is
+checked too. 25 of 25 scenarios passed.
+<a href="../">Full test report (Allure)</a>.</p>
+<div class="scroll"><table>
+<caption>Scenarios: neighbour, failure, what checkout must do, result</caption>
+<thead><tr><th scope="col">Neighbour</th><th scope="col">Scenario</th>
+<th scope="col">Checkout must</th><th scope="col">Result</th>
+<th scope="col">Seconds</th></tr></thead>
+<tbody>
+<tr><td>Both (working)</td><td>a declined card sends no email</td><td>Answers 402 with the provider&#x27;s reason, sends no e-mail</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Both (working)</td><td>a paid order is charged once and confirmed</td><td>Answers 201 paid, charges once with the order&#x27;s key, e-mails the right amount</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Both (working)</td><td>each order has its own idempotency key</td><td>Gives two orders two different idempotency keys</td><td class="passed">passed</td><td class="num">0.06</td></tr>
+<tr><td>E-mail service</td><td>500-not-retried</td><td>order paid, confirmation pending, 1 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.05</td></tr>
+<tr><td>E-mail service</td><td>503-then-accepted</td><td>order paid, confirmation sent, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.25</td></tr>
+<tr><td>E-mail service</td><td>an order sells while email is down and is confirmed later</td><td>Answers 201 paid with the e-mail pending, then sends it from the outbox</td><td class="passed">passed</td><td class="num">13.73</td></tr>
+<tr><td>E-mail service</td><td>connection-reset</td><td>order paid, confirmation pending, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.25</td></tr>
+<tr><td>E-mail service</td><td>email rate limit is waited for</td><td>Waits the 1 s Retry-After asks for, then sends the e-mail</td><td class="passed">passed</td><td class="num">1.05</td></tr>
+<tr><td>E-mail service</td><td>slow</td><td>order paid, confirmation pending, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">1.25</td></tr>
+<tr><td>Payment provider</td><td>201-for-another-amount</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Payment provider</td><td>201-with-garbage</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Payment provider</td><td>400-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Payment provider</td><td>500-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Payment provider</td><td>502-then-paid</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.25</td></tr>
+<tr><td>Payment provider</td><td>503-every-time</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.64</td></tr>
+<tr><td>Payment provider</td><td>503-twice-then-paid</td><td>answers 201 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
+<tr><td>Payment provider</td><td>a long retry after gives up at once</td><td>Answers 503 at once when Retry-After asks for 60 s</td><td class="passed">passed</td><td class="num">0.03</td></tr>
+<tr><td>Payment provider</td><td>connection-reset</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
+<tr><td>Payment provider</td><td>empty-response</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
+<tr><td>Payment provider</td><td>malformed-chunk</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
+<tr><td>Payment provider</td><td>random-data-then-close</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.64</td></tr>
+<tr><td>Payment provider</td><td>reset-once-then-paid</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.25</td></tr>
+<tr><td>Payment provider</td><td>retry after is waited for</td><td>Waits the 1 s Retry-After asks for, then charges: 201</td><td class="passed">passed</td><td class="num">1.04</td></tr>
+<tr><td>Payment provider</td><td>slow-every-time</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">2.15</td></tr>
+<tr><td>Payment provider</td><td>slow-once-then-fast</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.75</td></tr>
+</tbody>
+</table></div>
+<h2>Planted defects</h2>
+<p>Each defect is planted alone in the code (or in a neighbour's specification, for drift);
+the tests named for it must fail, then the code is restored. Control run first: all
+17 named tests pass on unchanged code. 10 of
+10 defects caught.</p>
+<div class="scroll"><table>
+<caption>Planted defects and what caught them</caption>
+<thead><tr><th scope="col">ID</th><th scope="col">Defect</th><th scope="col">Planted in</th>
+<th scope="col">Tests that must fail</th><th scope="col">Result</th>
+<th scope="col">Detail</th></tr></thead>
+<tbody>
+<tr><td>D01</td><td>No timeout on calls to a neighbour</td><td><code>src/checkout/resilience.py</code></td><td>3</td><td class="caught">caught</td><td>caught by 3 of 3</td></tr>
+<tr><td>D02</td><td>A 500 is retried, so a charge that may have gone through is sent again</td><td><code>src/checkout/resilience.py</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+<tr><td>D03</td><td>Every attempt carries a new idempotency key</td><td><code>src/checkout/resilience.py</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+<tr><td>D04</td><td>Retry-After is ignored</td><td><code>src/checkout/resilience.py</code></td><td>3</td><td class="caught">caught</td><td>caught by 3 of 3</td></tr>
+<tr><td>D05</td><td>Retries without a bound: ten attempts instead of three</td><td><code>src/checkout/resilience.py</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+<tr><td>D06</td><td>A dropped connection is not retried</td><td><code>src/checkout/resilience.py</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+<tr><td>D07</td><td>A charge for another amount is trusted</td><td><code>src/checkout/neighbours.py</code></td><td>1</td><td class="caught">caught</td><td>caught by 1 of 1</td></tr>
+<tr><td>D08</td><td>A failed e-mail fails the order</td><td><code>src/checkout/app.py</code></td><td>3</td><td class="caught">caught</td><td>caught by 3 of 3</td></tr>
+<tr><td>M01</td><td>Drift: the provider renames amount_cents to amount in its answer</td><td><code>specs/payment-provider.yaml</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+<tr><td>M02</td><td>Drift: the provider starts requiring a customer_id in each charge</td><td><code>specs/payment-provider.yaml</code></td><td>2</td><td class="caught">caught</td><td>caught by 2 of 2</td></tr>
+</tbody>
+</table></div>
+</main>
+</body>
+</html>
