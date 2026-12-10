@@ -22,6 +22,8 @@ def test_an_order_sells_while_email_is_down_and_is_confirmed_later(
     outbox: Outbox,
     order: dict[str, object],
 ) -> None:
+    """Answers 201 paid with the e-mail pending, then sends it from the outbox."""
+
     payment_provider.stub(charge_succeeds(1250, "EUR"))
     email_service.stub(EMAIL_DOWN)
 

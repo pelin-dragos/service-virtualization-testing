@@ -12,6 +12,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "allure-pytest>=2.16.2",
     "jsonschema>=4.26.0",
     "mypy>=1.13",
     "pre-commit>=4",

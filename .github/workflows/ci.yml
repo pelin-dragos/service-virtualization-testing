@@ -1,0 +1,195 @@
+name: CI
+
+# One workflow for pull requests, merges to main and the nightly run.
+# - pull requests: lint and types; all tests on three Python versions, the component tests
+#   against WireMock in Docker included; the planted-defect proof
+# - main and nightly: the same, then the reports are published to GitHub Pages
+#
+# WireMock runs in Docker on the runner (Testcontainers starts and removes it). No account, no
+# token, no data leaves GitHub.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * *" # nightly, 05:41 UTC (off the hour, when runners are less busy)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A newer push to a pull request makes the older run pointless; a run on main is never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Python of the checks without a version matrix, and of the published report.
+  PRIMARY_PYTHON: "3.14"
+
+jobs:
+  quality:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PRIMARY_PYTHON }}
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  tests:
+    name: Tests (Python ${{ matrix.python }})
+    needs: [quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Unit, spike and component tests (WireMock in Docker) and the coverage gate
+        run: >-
+          uv run pytest --cov --durations=10
+          --alluredir=reports/allure-results --junitxml=reports/junit.xml
+      - name: No WireMock container is left behind
+        if: always()
+        run: |
+          # The filter needs the exact reference the container was started from (with digest).
+          image=$(uv run python -c "from virtual_services.wiremock import WIREMOCK_IMAGE; print(WIREMOCK_IMAGE)")
+          left=$(docker ps -aq --filter "ancestor=$image" | wc -l)
+          echo "containers left: $left"
+          test "$left" -eq 0
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-py${{ matrix.python }}
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  planted-defects:
+    name: Planted defects
+    needs: [quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PRIMARY_PYTHON }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Each planted defect and drift is caught by the tests named for it
+        run: uv run python scripts/prove_defects.py --report reports/defects
+      - name: The code is back as it was
+        if: always()
+        run: git diff --exit-code
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: planted-defects
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-report:
+    name: Publish report
+    # Pull requests never publish; they only keep the artifacts above. A failed run on main is
+    # published too: the report is where one looks to see what failed.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !cancelled()
+    needs: [tests, planted-defects]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # pushes the generated report to the gh-pages branch, nothing else
+    concurrency:
+      group: pages-publish
+      cancel-in-progress: false
+    env:
+      ALLURE_VERSION: "2.46.2"
+      # Checked before the archive is unpacked; from the digest GitHub shows for the release asset.
+      ALLURE_SHA256: "83021e2c02e9a3487df249ef7bbf51c1b9f23b722bd288c6d1785609303e0df8"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PRIMARY_PYTHON }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Download the test results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests-py${{ env.PRIMARY_PYTHON }}
+          path: results/tests
+      - name: Download the planted-defect results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: planted-defects
+          path: results/defects
+      - name: Install the Allure command line (needs Java, which the runner has)
+        run: |
+          curl -fsSL -o allure.tgz \
+            "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VERSION}/allure-${ALLURE_VERSION}.tgz"
+          echo "${ALLURE_SHA256}  allure.tgz" | sha256sum --check --strict
+          tar -xzf allure.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/allure-${ALLURE_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: Get the previous report (for the trend history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true # the first run has no gh-pages branch yet
+        with:
+          ref: gh-pages
+          path: pages
+          persist-credentials: false
+      - name: Generate the report and the scenario page
+        run: |
+          set -euo pipefail
+          # An artifact keeps the paths below its common root, which is reports/ here.
+          results=results/tests/allure-results
+          if [ -d pages/history ]; then
+            cp -r pages/history "$results/history"
+          fi
+          allure generate "$results" --clean -o site
+          uv run python scripts/scenario_page.py results/tests/junit.xml \
+            results/defects/defects/planted-defects.json site/scenarios/index.html
+      - name: Publish to the gh-pages branch
+        run: |
+          set -euo pipefail
+          if [ ! -d pages/.git ]; then
+            git init --initial-branch=gh-pages pages
+            git -C pages remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fi
+          cd pages
+          git rm -rq --ignore-unmatch . > /dev/null
+          cp -r ../site/. .
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "report: ${GITHUB_SHA::7} (${GITHUB_EVENT_NAME})" || { echo "nothing to publish"; exit 0; }
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin HEAD:gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}

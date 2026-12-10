@@ -20,15 +20,17 @@ MESSAGE_REQUEST = {"method": "POST", "url": MESSAGES}
 ACCEPTED = email_accepted()["response"]
 
 
+# id: (answers in order, the last one repeating; expected confirmation; e-mail attempts)
+CASES: dict[str, tuple[list[dict[str, Any]], str, int]] = {
+    "slow": ([{**ACCEPTED, "fixedDelayMilliseconds": SLOW_MS}], "pending", 2),
+    "connection-reset": ([{"fault": "CONNECTION_RESET_BY_PEER"}], "pending", 2),
+    "500-not-retried": ([{"status": 500}], "pending", 1),
+    "503-then-accepted": ([{"status": 503}, ACCEPTED], "sent", 2),
+}
+
+
 @pytest.mark.parametrize(
-    ("answers", "confirmation", "attempts"),
-    [
-        ([{**ACCEPTED, "fixedDelayMilliseconds": SLOW_MS}], "pending", 2),
-        ([{"fault": "CONNECTION_RESET_BY_PEER"}], "pending", 2),
-        ([{"status": 500}], "pending", 1),
-        ([{"status": 503}, ACCEPTED], "sent", 2),
-    ],
-    ids=["slow", "connection-reset", "500-not-retried", "503-then-accepted"],
+    ("answers", "confirmation", "attempts"), list(CASES.values()), ids=list(CASES)
 )
 def test_the_order_is_paid_whatever_the_email_service_does(
     answers: list[dict[str, Any]],
@@ -57,6 +59,8 @@ def test_email_rate_limit_is_waited_for(
     email_service: Neighbour,
     order: dict[str, object],
 ) -> None:
+    """Waits the 1 s Retry-After asks for, then sends the e-mail."""
+
     payment_provider.stub(charge_succeeds(1250, "EUR"))
     email_service.stub_all(
         in_sequence(

@@ -107,6 +107,8 @@ def test_retry_after_is_waited_for(
     email_service: Neighbour,
     order: dict[str, object],
 ) -> None:
+    """Waits the 1 s Retry-After asks for, then charges: 201."""
+
     payment_provider.stub_all(
         in_sequence(
             "rate-limited",
@@ -134,6 +136,8 @@ def test_retry_after_is_waited_for(
 def test_a_long_retry_after_gives_up_at_once(
     checkout: TestClient, payment_provider: Neighbour, order: dict[str, object]
 ) -> None:
+    """Answers 503 at once when Retry-After asks for 60 s."""
+
     payment_provider.stub(
         {"request": CHARGE_REQUEST, "response": status(503, headers={"Retry-After": "60"})}
     )

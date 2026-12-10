@@ -25,6 +25,8 @@ def test_a_paid_order_is_charged_once_and_confirmed(
     email_service: Neighbour,
     order: dict[str, object],
 ) -> None:
+    """Answers 201 paid, charges once with the order's key, e-mails the right amount."""
+
     payment_provider.stub(charge_succeeds(1250, "EUR", charge_id="ch_42"))
     email_service.stub(email_accepted())
 
@@ -56,6 +58,8 @@ def test_a_declined_card_sends_no_email(
     email_service: Neighbour,
     order: dict[str, object],
 ) -> None:
+    """Answers 402 with the provider's reason, sends no e-mail."""
+
     payment_provider.stub(charge_declined("insufficient_funds"))
 
     response = checkout.post("/orders", json=order)
@@ -72,6 +76,8 @@ def test_each_order_has_its_own_idempotency_key(
     email_service: Neighbour,
     order: dict[str, object],
 ) -> None:
+    """Gives two orders two different idempotency keys."""
+
     payment_provider.stub(charge_succeeds(1250, "EUR"))
     email_service.stub(email_accepted())
 
