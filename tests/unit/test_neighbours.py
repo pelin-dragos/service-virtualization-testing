@@ -22,6 +22,14 @@ FAST = RetryPolicy(attempts=2)
 CHARGED = {"id": "ch_1", "status": "succeeded", "amount_cents": 1250, "currency": "EUR"}
 
 
+class Answer(httpx.Response):
+    """A response that prints its body: test reports name a parameter by how it prints, and
+    ``httpx.Response`` prints only its status, so different cases would look like one."""
+
+    def __repr__(self) -> str:
+        return f"<Response {self.status_code} {self.content.decode(errors='replace')!r}>"
+
+
 def charge() -> Charge:
     client = PaymentClient(PAY, policy=FAST, sleep=lambda _: None)
     return client.charge(
@@ -63,15 +71,15 @@ def test_a_decline_without_a_body_is_still_a_decline() -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        httpx.Response(500),
-        httpx.Response(400, json={"error": {"code": "invalid_request", "message": "x"}}),
-        httpx.Response(201, text="<html>oops</html>"),
-        httpx.Response(201, json=["not", "an", "object"]),
-        httpx.Response(201, json={"status": "succeeded"}),
-        httpx.Response(201, json={**CHARGED, "amount_cents": "lots"}),
-        httpx.Response(201, json={**CHARGED, "status": "pending"}),
-        httpx.Response(201, json={**CHARGED, "amount_cents": 99}),
-        httpx.Response(201, json={**CHARGED, "currency": "USD"}),
+        Answer(500),
+        Answer(400, json={"error": {"code": "invalid_request", "message": "x"}}),
+        Answer(201, text="<html>oops</html>"),
+        Answer(201, json=["not", "an", "object"]),
+        Answer(201, json={"status": "succeeded"}),
+        Answer(201, json={**CHARGED, "amount_cents": "lots"}),
+        Answer(201, json={**CHARGED, "status": "pending"}),
+        Answer(201, json={**CHARGED, "amount_cents": 99}),
+        Answer(201, json={**CHARGED, "currency": "USD"}),
     ],
     ids=[
         "500",
@@ -118,9 +126,9 @@ def test_an_email_is_accepted() -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        httpx.Response(500),
-        httpx.Response(202, text="ok"),
-        httpx.Response(202, json={"status": "queued"}),
+        Answer(500),
+        Answer(202, text="ok"),
+        Answer(202, json={"status": "queued"}),
         httpx.ConnectError("down"),
     ],
     ids=["500", "not-json", "no-id", "down"],

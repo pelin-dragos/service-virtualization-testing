@@ -1,0 +1,14 @@
+# Both virtual neighbours, to run checkout against them by hand (see the README). The tests do
+# not use this file: they start their own WireMock containers with Testcontainers.
+# The image must stay the one in src/virtual_services/wiremock.py; a unit test checks it.
+services:
+  payment-provider:
+    image: wiremock/wiremock:3.13.2-3@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--disable-banner"]
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: ["./virtual/payment-provider:/home/wiremock:ro"]
+  email-service:
+    image: wiremock/wiremock:3.13.2-3@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--disable-banner"]
+    ports: ["127.0.0.1:8082:8080"]
+    volumes: ["./virtual/email-service:/home/wiremock:ro"]

@@ -1,0 +1,16 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "url": "/v1/charges",
+    "headers": {"Idempotency-Key": {"matches": "order-[0-9a-z]+"}},
+    "bodyPatterns": [
+      {"matchesJsonPath": "$[?(@.amount_cents == 1250)]"},
+      {"matchesJsonPath": "$[?(@.currency == 'EUR')]"}
+    ]
+  },
+  "response": {
+    "status": 201,
+    "jsonBody": {"id": "ch_demo", "status": "succeeded", "amount_cents": 1250, "currency": "EUR"}
+  }
+}
