@@ -32,31 +32,31 @@ checked too. 25 of 25 scenarios passed.
 <th scope="col">Checkout must</th><th scope="col">Result</th>
 <th scope="col">Seconds</th></tr></thead>
 <tbody>
-<tr><td>Both (working)</td><td>a declined card sends no email</td><td>Answers 402 with the provider&#x27;s reason, sends no e-mail</td><td class="passed">passed</td><td class="num">0.04</td></tr>
+<tr><td>Both (working)</td><td>a declined card sends no email</td><td>Answers 402 with the provider&#x27;s reason, sends no e-mail</td><td class="passed">passed</td><td class="num">0.03</td></tr>
 <tr><td>Both (working)</td><td>a paid order is charged once and confirmed</td><td>Answers 201 paid, charges once with the order&#x27;s key, e-mails the right amount</td><td class="passed">passed</td><td class="num">0.04</td></tr>
-<tr><td>Both (working)</td><td>each order has its own idempotency key</td><td>Gives two orders two different idempotency keys</td><td class="passed">passed</td><td class="num">0.06</td></tr>
+<tr><td>Both (working)</td><td>each order has its own idempotency key</td><td>Gives two orders two different idempotency keys</td><td class="passed">passed</td><td class="num">0.04</td></tr>
 <tr><td>E-mail service</td><td>500-not-retried</td><td>order paid, confirmation pending, 1 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.05</td></tr>
 <tr><td>E-mail service</td><td>503-then-accepted</td><td>order paid, confirmation sent, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.25</td></tr>
-<tr><td>E-mail service</td><td>an order sells while email is down and is confirmed later</td><td>Answers 201 paid with the e-mail pending, then sends it from the outbox</td><td class="passed">passed</td><td class="num">13.73</td></tr>
+<tr><td>E-mail service</td><td>an order sells while email is down and is confirmed later</td><td>Answers 201 paid with the e-mail pending, then sends it from the outbox</td><td class="passed">passed</td><td class="num">10.81</td></tr>
 <tr><td>E-mail service</td><td>connection-reset</td><td>order paid, confirmation pending, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">0.25</td></tr>
 <tr><td>E-mail service</td><td>email rate limit is waited for</td><td>Waits the 1 s Retry-After asks for, then sends the e-mail</td><td class="passed">passed</td><td class="num">1.05</td></tr>
 <tr><td>E-mail service</td><td>slow</td><td>order paid, confirmation pending, 2 e-mail attempt(s)</td><td class="passed">passed</td><td class="num">1.25</td></tr>
-<tr><td>Payment provider</td><td>201-for-another-amount</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
-<tr><td>Payment provider</td><td>201-with-garbage</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
-<tr><td>Payment provider</td><td>400-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
-<tr><td>Payment provider</td><td>500-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.04</td></tr>
-<tr><td>Payment provider</td><td>502-then-paid</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.25</td></tr>
+<tr><td>Payment provider</td><td>201-for-another-amount</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.03</td></tr>
+<tr><td>Payment provider</td><td>201-with-garbage</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.03</td></tr>
+<tr><td>Payment provider</td><td>400-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.03</td></tr>
+<tr><td>Payment provider</td><td>500-not-retried</td><td>answers 503 after 1 attempt, one idempotency key</td><td class="passed">passed</td><td class="num">0.03</td></tr>
+<tr><td>Payment provider</td><td>502-then-paid</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.24</td></tr>
 <tr><td>Payment provider</td><td>503-every-time</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.64</td></tr>
 <tr><td>Payment provider</td><td>503-twice-then-paid</td><td>answers 201 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
 <tr><td>Payment provider</td><td>a long retry after gives up at once</td><td>Answers 503 at once when Retry-After asks for 60 s</td><td class="passed">passed</td><td class="num">0.03</td></tr>
 <tr><td>Payment provider</td><td>connection-reset</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
 <tr><td>Payment provider</td><td>empty-response</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
-<tr><td>Payment provider</td><td>malformed-chunk</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.65</td></tr>
+<tr><td>Payment provider</td><td>malformed-chunk</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.64</td></tr>
 <tr><td>Payment provider</td><td>random-data-then-close</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.64</td></tr>
 <tr><td>Payment provider</td><td>reset-once-then-paid</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.25</td></tr>
 <tr><td>Payment provider</td><td>retry after is waited for</td><td>Waits the 1 s Retry-After asks for, then charges: 201</td><td class="passed">passed</td><td class="num">1.04</td></tr>
 <tr><td>Payment provider</td><td>slow-every-time</td><td>answers 503 after 3 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">2.15</td></tr>
-<tr><td>Payment provider</td><td>slow-once-then-fast</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.75</td></tr>
+<tr><td>Payment provider</td><td>slow-once-then-fast</td><td>answers 201 after 2 attempts, one idempotency key</td><td class="passed">passed</td><td class="num">0.74</td></tr>
 </tbody>
 </table></div>
 <h2>Planted defects</h2>
